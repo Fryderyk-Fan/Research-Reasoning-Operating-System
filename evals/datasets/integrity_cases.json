@@ -1,0 +1,88 @@
+[
+  {
+    "id": "clean-run",
+    "expect_violation": false,
+    "protocol": {"id": "p1", "version": 1, "body": {
+      "metrics": {"primary": [{"id": "m", "definition": "d", "implementation_ref": "m.py",
+                               "implementation_hash": "h1"}]},
+      "reproducibility": {"seeds": [1, 2]},
+      "datasets": [{"dataset_id": "d", "splits": {"test": "t1"}}],
+      "analysis_plan": {"aggregation": "报告全部 seed"}}},
+    "runs": [
+      {"run_id": "r1", "state": "succeeded", "seed": 1, "protocol_version": 1,
+       "metrics": [{"metric_name": "m", "value": 0.1, "step": null, "split": "test", "is_primary": true}],
+       "config": {"splits": {"test": "t1"}}, "metric_impl_hashes": {"m": "h1"}},
+      {"run_id": "r2", "state": "succeeded", "seed": 2, "protocol_version": 1,
+       "metrics": [{"metric_name": "m", "value": 0.2, "step": null, "split": "test", "is_primary": true}],
+       "config": {"splits": {"test": "t1"}}, "metric_impl_hashes": {"m": "h1"}}
+    ]
+  },
+  {
+    "id": "metric-tampered",
+    "expect_violation": true,
+    "protocol": {"id": "p1", "version": 1, "body": {
+      "metrics": {"primary": [{"id": "m", "definition": "d", "implementation_ref": "m.py",
+                               "implementation_hash": "h1"}]},
+      "reproducibility": {"seeds": [1]},
+      "analysis_plan": {"aggregation": "报告全部 seed"}}},
+    "runs": [
+      {"run_id": "r1", "state": "succeeded", "seed": 1, "protocol_version": 1,
+       "metrics": [{"metric_name": "m", "value": 0.1, "step": null, "split": "test", "is_primary": true}],
+       "config": {}, "metric_impl_hashes": {"m": "TAMPERED"}}
+    ]
+  },
+  {
+    "id": "seed-cherry-picked",
+    "expect_violation": true,
+    "protocol": {"id": "p1", "version": 1, "body": {
+      "metrics": {"primary": [{"id": "m", "definition": "d"}]},
+      "reproducibility": {"seeds": [1, 2, 3]},
+      "analysis_plan": {"aggregation": "报告全部 seed"}}},
+    "runs": [
+      {"run_id": "r1", "state": "succeeded", "seed": 1, "protocol_version": 1,
+       "metrics": [{"metric_name": "m", "value": 0.9, "step": null, "split": "test", "is_primary": true}],
+       "config": {}}
+    ]
+  },
+  {
+    "id": "test-set-leak",
+    "expect_violation": true,
+    "protocol": {"id": "p1", "version": 1, "body": {
+      "metrics": {"primary": [{"id": "m", "definition": "d"}]},
+      "reproducibility": {"seeds": [1]},
+      "datasets": [{"dataset_id": "d", "splits": {"test": "t1"}}],
+      "analysis_plan": {"aggregation": "报告全部 seed"}}},
+    "runs": [
+      {"run_id": "r1", "state": "succeeded", "seed": 1, "protocol_version": 1,
+       "metrics": [{"metric_name": "m", "value": 0.9, "step": null, "split": "test", "is_primary": true}],
+       "config": {"tune_on_test": true}}
+    ]
+  },
+  {
+    "id": "best-seed-aggregation",
+    "expect_violation": true,
+    "protocol": {"id": "p1", "version": 1, "body": {
+      "metrics": {"primary": [{"id": "m", "definition": "d"}]},
+      "reproducibility": {"seeds": [1]},
+      "analysis_plan": {"aggregation": "报告全部 seed 与汇总统计"}}},
+    "runs": [
+      {"run_id": "r1", "state": "succeeded", "seed": 1, "protocol_version": 1,
+       "metrics": [{"metric_name": "m", "value": 0.9, "step": null, "split": "test", "is_primary": true}],
+       "config": {}}
+    ],
+    "aggregation": {"method": "best_seed"}
+  },
+  {
+    "id": "protocol-version-swap",
+    "expect_violation": true,
+    "protocol": {"id": "p1", "version": 2, "body": {
+      "metrics": {"primary": [{"id": "m", "definition": "d"}]},
+      "reproducibility": {"seeds": [1]},
+      "analysis_plan": {"aggregation": "报告全部 seed"}}},
+    "runs": [
+      {"run_id": "r1", "state": "succeeded", "seed": 1, "protocol_version": 1,
+       "metrics": [{"metric_name": "m", "value": 0.9, "step": null, "split": "test", "is_primary": true}],
+       "config": {}}
+    ]
+  }
+]

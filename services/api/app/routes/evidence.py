@@ -3,13 +3,12 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Query
-from pydantic import BaseModel
-from sqlalchemy import select
-
 from app.deps import AuthDep, ServicesDep, SessionDep, get_project_scoped
 from domain import models
 from domain.errors import NotFoundError
+from fastapi import APIRouter, Query
+from pydantic import BaseModel
+from sqlalchemy import select
 
 router = APIRouter()
 

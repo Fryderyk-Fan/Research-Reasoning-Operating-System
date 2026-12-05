@@ -3,14 +3,13 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Query
-from pydantic import BaseModel, Field
-from sqlalchemy import select
-
 from app.deps import AuthDep, SessionDep, get_project_scoped, write_audit
 from domain import models
 from domain.enums import EpistemicStatus, ReviewStatus
 from domain.errors import NotFoundError, ValidationFailedError
+from fastapi import APIRouter, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import select
 
 router = APIRouter()
 

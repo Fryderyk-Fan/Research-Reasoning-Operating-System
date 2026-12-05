@@ -13,14 +13,13 @@ import asyncio
 import os
 import signal
 import sys
-import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "packages"))
 sys.path.insert(0, str(ROOT / "services" / "api"))
 
-from sqlalchemy import select  # noqa: E402
+import contextlib
 
 from agents.runtime import AgentRunner  # noqa: E402
 from agents.stub_logic import make_responder  # noqa: E402
@@ -33,6 +32,7 @@ from observability.logging import configure_logging, get_logger  # noqa: E402
 from retrieval.embeddings import get_embedding_provider  # noqa: E402
 from retrieval.evidence_bundle.builder import make_bundle_builder  # noqa: E402
 from retrieval.indexers import get_vector_index  # noqa: E402
+from sqlalchemy import select  # noqa: E402
 from storage.object_store import get_object_store  # noqa: E402
 from workflows.engine import WorkflowServices, resume_instance, run_instance  # noqa: E402
 from workflows.graphs import register_all  # noqa: E402
@@ -115,10 +115,8 @@ async def main() -> None:
                 log.info("processed %d workflow instance(s)", n)
         except Exception as exc:
             log.error("worker tick error: %s", exc)
-        try:
+        with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(stop.wait(), timeout=interval)
-        except asyncio.TimeoutError:
-            pass
     log.info("worker stopped")
 
 

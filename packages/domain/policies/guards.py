@@ -5,8 +5,9 @@ executed by the workflow engine before every transition.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any
 
 from domain.enums import ResearchState
 

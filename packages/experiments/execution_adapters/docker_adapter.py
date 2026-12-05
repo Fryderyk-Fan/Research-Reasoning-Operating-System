@@ -15,6 +15,7 @@ import shutil
 from pathlib import Path
 
 from domain.errors import SourceUnavailableError
+
 from experiments.execution_adapters.base import RunRequest, RunStatus
 
 
@@ -44,7 +45,7 @@ class DockerAdapter:
         )
         try:
             out, err = await asyncio.wait_for(proc.communicate(), timeout=timeout)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             proc.kill()
             raise SourceUnavailableError("docker 命令超时") from None
         return proc.returncode or 0, out.decode(errors="replace"), err.decode(errors="replace")

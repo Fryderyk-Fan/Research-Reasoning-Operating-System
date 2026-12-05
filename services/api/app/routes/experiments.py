@@ -4,22 +4,20 @@ only in the UI (§0.7)."""
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
-
-from fastapi import APIRouter, Header, Query
-from pydantic import BaseModel, Field
-from sqlalchemy import select
+from datetime import UTC, datetime
 
 from app.deps import AuthDep, ServicesDep, SessionDep, get_project_scoped, write_audit
 from domain import models
-from domain.enums import ApprovalStatus, ProtocolStatus, RunState
+from domain.enums import ProtocolStatus, RunState
 from domain.errors import (
     NotFoundError,
-    ProtocolApprovalRequiredError,
     ResourceConflictError,
     ValidationFailedError,
 )
 from domain.schemas.agent_io import ProtocolBody
+from fastapi import APIRouter, Query
+from pydantic import BaseModel
+from sqlalchemy import select
 
 router = APIRouter()
 
@@ -48,12 +46,11 @@ def _protocol_out(p: models.ExperimentProtocol) -> dict:
 async def create_protocol(body: ProtocolCreate, auth: AuthDep, session: SessionDep):
     auth.require_write()
     await get_project_scoped(session, auth, body.project_id)
-    if body.body.experiment_mode == "confirmatory":
-        if not body.body.primary_metric_ids():
-            raise ValidationFailedError(
-                "验证性实验必须预注册主指标",
-                suggested_action="add_primary_metrics",
-            )
+    if body.body.experiment_mode == "confirmatory" and not body.body.primary_metric_ids():
+        raise ValidationFailedError(
+            "验证性实验必须预注册主指标",
+            suggested_action="add_primary_metrics",
+        )
     key = body.protocol_key or f"exp_{uuid.uuid4().hex[:8]}"
     max_version = 0
     existing = (await session.execute(
@@ -148,7 +145,7 @@ async def approve_protocol(protocol_id: uuid.UUID, auth: AuthDep,
         raise ResourceConflictError(f"状态 {protocol.status} 不能批准")
     protocol.status = ProtocolStatus.APPROVED.value
     protocol.approved_by = auth.user.id
-    protocol.approved_at = datetime.now(timezone.utc)
+    protocol.approved_at = datetime.now(UTC)
     await session.flush()
     await write_audit(session, auth, "protocol_approved", "protocol",
                       str(protocol.id), new_refs={"version": protocol.version})
@@ -470,5 +467,7 @@ async def create_decision(project_id: uuid.UUID, body: DecisionCreate,
     session.add(decision)
     await session.flush()
     await write_audit(session, auth, "decision_recorded", "decision",
-                      str(decision.id))
+                      str(decision.id),
+                      new_refs={"project_id": str(project_id),
+                                "subject": body.subject, "choice": body.choice})
     return {"id": str(decision.id)}

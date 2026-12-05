@@ -16,15 +16,14 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "packages"))
 
-from mcp.server.fastmcp import FastMCP  # noqa: E402
-from sqlalchemy import select  # noqa: E402
-
 from domain import models  # noqa: E402
 from domain.db import get_session_factory  # noqa: E402
-from domain.errors import NotAuthorizedError, NotFoundError, ResearchOSError  # noqa: E402
-from domain.policies.research_policy import requires_approval, risk_of  # noqa: E402
+from domain.errors import NotAuthorizedError, NotFoundError  # noqa: E402
+from domain.policies.research_policy import risk_of  # noqa: E402
 from domain.repositories.events import audit  # noqa: E402
+from mcp.server.fastmcp import FastMCP  # noqa: E402
 from security.crypto import hash_api_key  # noqa: E402
+from sqlalchemy import select  # noqa: E402
 
 mcp = FastMCP(
     "researchos",

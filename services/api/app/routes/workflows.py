@@ -5,15 +5,14 @@ import asyncio
 import json
 import uuid
 
-from fastapi import APIRouter, Query
-from sse_starlette.sse import EventSourceResponse
-from sqlalchemy import select
-
 from app.deps import AuthDep, ServicesDep, SessionDep, get_project_scoped, workflow_services, write_audit
 from domain import models
 from domain.errors import NotFoundError
 from domain.repositories.events import list_events
-from workflows.engine import cancel_instance, resume_instance, run_instance
+from fastapi import APIRouter, Query
+from sqlalchemy import select
+from sse_starlette.sse import EventSourceResponse
+from workflows.engine import cancel_instance, resume_instance
 
 router = APIRouter()
 

@@ -3,15 +3,14 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, File, Form, Query, UploadFile
-from pydantic import BaseModel
-from sqlalchemy import select
-
-from app.deps import AuthDep, ServicesDep, SessionDep, get_project_scoped, write_audit
+from app.deps import AuthDep, ServicesDep, SessionDep, write_audit
 from domain import models
 from domain.errors import NotFoundError, ValidationFailedError
+from fastapi import APIRouter, File, Form, Query, UploadFile
 from ingestion.pipelines.ingest import IngestionPipeline
 from ingestion.sources.external import ArxivResolver, DoiResolver, OpenAlexClient, ZoteroClient
+from pydantic import BaseModel
+from sqlalchemy import select
 
 router = APIRouter()
 

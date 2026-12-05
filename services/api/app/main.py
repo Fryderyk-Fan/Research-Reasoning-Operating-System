@@ -4,12 +4,11 @@ from __future__ import annotations
 import time
 from collections import defaultdict, deque
 
+from domain.db import get_engine
+from domain.errors import ResearchOSError
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-
-from domain.db import get_engine
-from domain.errors import ResearchOSError
 from observability.logging import configure_logging, new_request_id
 from workflows.graphs import register_all as register_workflows
 

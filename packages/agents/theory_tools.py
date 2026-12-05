@@ -170,8 +170,8 @@ def aliasing_demo(seed: int = 11) -> TheoryCheck:
     xs2 = [math.cos(2 * math.pi * f2 * t / n) for t in range(n)]
     ys1 = [xs1[k * m] for k in ks]
     ys2 = [xs2[k * m] for k in ks]
-    identical = all(abs(a - b) < 1e-9 for a, b in zip(ys1, ys2))
-    distinct = any(abs(a - b) > 1e-9 for a, b in zip(xs1, xs2))
+    identical = all(abs(a - b) < 1e-9 for a, b in zip(ys1, ys2, strict=False))
+    distinct = any(abs(a - b) > 1e-9 for a, b in zip(xs1, xs2, strict=False))
     ok = identical and distinct
     return TheoryCheck(
         check_type="numeric_counterexample",

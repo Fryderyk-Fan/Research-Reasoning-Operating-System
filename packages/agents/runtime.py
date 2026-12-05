@@ -13,17 +13,17 @@ import uuid
 from dataclasses import dataclass
 from typing import Any
 
-from pydantic import BaseModel
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from agents.context_builder import build_context
-from agents.roles import AgentConfig, config_for
 from domain import models
 from domain.enums import AgentRole
 from domain.errors import AgentSchemaInvalidError
 from domain.schemas.agent_io import AgentTaskEnvelope
 from model_gateway.gateway import ChatMessage, ModelProvider
 from observability.logging import get_logger
+from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from agents.context_builder import build_context
+from agents.roles import AgentConfig, config_for
 
 log = get_logger(__name__)
 

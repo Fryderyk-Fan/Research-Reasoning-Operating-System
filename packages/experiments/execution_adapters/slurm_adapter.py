@@ -13,6 +13,7 @@ import shlex
 from typing import Any
 
 from domain.errors import SourceUnavailableError
+
 from experiments.execution_adapters.base import RunRequest, RunStatus
 
 
@@ -36,8 +37,8 @@ def render_sbatch_script(
         f"#SBATCH --cpus-per-task={cpus}",
         f"#SBATCH --mem={mem}",
         f"#SBATCH --time={walltime}",
-        f"#SBATCH --output=slurm-%j.out",
-        f"#SBATCH --error=slurm-%j.err",
+        "#SBATCH --output=slurm-%j.out",
+        "#SBATCH --error=slurm-%j.err",
     ]
     if account:
         lines.insert(2, f"#SBATCH --account={account}")
@@ -96,7 +97,7 @@ class SlurmAdapter:
             *argv, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
         try:
             out, err = await asyncio.wait_for(proc.communicate(), timeout=timeout)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             proc.kill()
             raise SourceUnavailableError("Slurm 命令超时") from None
         return proc.returncode or 0, out.decode(errors="replace"), err.decode(errors="replace")

@@ -14,12 +14,10 @@ Design:
 from __future__ import annotations
 
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import Any, Awaitable, Callable
-
-from sqlalchemy import select, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from datetime import UTC, datetime
+from typing import Any
 
 from domain import models
 from domain.enums import ApprovalStatus, ResearchState, TaskStatus
@@ -27,6 +25,8 @@ from domain.errors import WorkflowBlockedError
 from domain.events import EventType
 from domain.policies.guards import can_transition, check_guard
 from domain.repositories.events import append_event, audit
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 NodeHandler = Callable[[dict[str, Any], "WorkflowServices"], Awaitable["NodeResult"]]
 
@@ -406,4 +406,4 @@ async def cancel_instance(
 
 
 def utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)

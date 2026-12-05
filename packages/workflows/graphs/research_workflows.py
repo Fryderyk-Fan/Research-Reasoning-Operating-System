@@ -7,9 +7,8 @@ ApprovalRequest; execution nodes bind protocols/runs with idempotency keys.
 from __future__ import annotations
 
 import uuid
+from datetime import UTC
 from typing import Any
-
-from sqlalchemy import select
 
 from agents.runtime import AgentRunner
 from domain import models
@@ -34,6 +33,8 @@ from domain.schemas.agent_io import (
 )
 from experiments.integrity.checks import RunFacts, run_integrity_checks
 from knowledge.memory import find_prior_failures, record_failure_case
+from sqlalchemy import select
+
 from workflows.engine import (
     Node,
     NodeResult,
@@ -436,9 +437,9 @@ async def node_finalize_protocol(ctx: dict[str, Any], services: WorkflowServices
         return NodeResult(outcome="fail", error="协议审批被拒绝",
                           output={"protocol_status": protocol.status})
     protocol.status = ProtocolStatus.APPROVED.value
-    from datetime import datetime, timezone
+    from datetime import datetime
 
-    protocol.approved_at = datetime.now(timezone.utc)
+    protocol.approved_at = datetime.now(UTC)
     await session.flush()
     return NodeResult(outcome="complete", output={"protocol_status": "approved"})
 
@@ -708,6 +709,8 @@ async def node_belief_update(ctx: dict[str, Any], services: WorkflowServices) ->
         negative = any("未观测到" in str(c.get("text", "")) or "未" in str(c.get("text", ""))[:12]
                        for c in interp.supported_conclusions)
         if negative and interp.hypothesis_ids:
+            hyp_row = await session.get(models.Hypothesis,
+                                        uuid.UUID(interp.hypothesis_ids[0]))
             await record_failure_case(
                 session,
                 project_id=interp.project_id,
@@ -716,6 +719,8 @@ async def node_belief_update(ctx: dict[str, Any], services: WorkflowServices) ->
                 observed_behavior="; ".join(str(c.get("text", ""))
                                             for c in interp.supported_conclusions)[:500],
                 conditions={"protocol_ref": interp.protocol_ref,
+                            # semantic anchors so similar future ideas can match
+                            "hypothesis": hyp_row.statement[:200] if hyp_row else "",
                             **(interp.epistemic_update_proposal[0].get("scope", {})
                                if interp.epistemic_update_proposal else {})},
                 suspected_causes=[{"cause": a, "status": "hypothesis_only"}

@@ -7,14 +7,14 @@ scores are ranking signals, never evidence strength.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
-
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from domain import models
 from domain.schemas.agent_io import EvidenceBundle, EvidenceItem
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from retrieval.hybrid import HybridRetriever, plan_queries
 from retrieval.indexers import VectorIndex
 
@@ -127,7 +127,7 @@ class EvidenceBundleBuilder:
             unknowns=unknowns,
             coverage=coverage,
             retrieval_notes=retrieval_notes,
-            retrieved_at=datetime.now(timezone.utc).isoformat(),
+            retrieved_at=datetime.now(UTC).isoformat(),
         )
 
     async def _linked_claims(self, session: AsyncSession, workspace_id: uuid.UUID,

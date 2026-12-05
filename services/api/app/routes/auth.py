@@ -4,14 +4,13 @@ from __future__ import annotations
 import os
 import uuid
 
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
-from sqlalchemy import func, select
-
-from app.deps import AuthDep, SessionDep, get_auth, write_audit
+from app.deps import AuthDep, SessionDep, write_audit
 from domain import models
 from domain.errors import NotAuthorizedError, ValidationFailedError
+from fastapi import APIRouter
+from pydantic import BaseModel, Field
 from security.crypto import generate_api_key, hash_password, sign_token, verify_password
+from sqlalchemy import select
 
 router = APIRouter()
 

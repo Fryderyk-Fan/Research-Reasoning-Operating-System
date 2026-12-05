@@ -419,8 +419,10 @@ class KnowledgeEdge(Base, TimestampMixin):
 class Paper(Base, TimestampMixin):
     __tablename__ = "papers"
     __table_args__ = (
-        Index("idx_paper_doi", "doi", unique=True, postgresql_where="doi IS NOT NULL"),
-        Index("idx_paper_arxiv", "arxiv_id", unique=True, postgresql_where="arxiv_id IS NOT NULL"),
+        Index("idx_paper_doi", "workspace_id", "doi", unique=True,
+              postgresql_where="doi IS NOT NULL"),
+        Index("idx_paper_arxiv", "workspace_id", "arxiv_id", unique=True,
+              postgresql_where="arxiv_id IS NOT NULL"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_id)

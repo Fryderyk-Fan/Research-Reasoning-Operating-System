@@ -2,16 +2,15 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
-
-from fastapi import APIRouter
-from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from datetime import UTC, datetime
 
 from app.deps import AuthDep, SessionDep, get_project_scoped, write_audit
 from domain import models
 from domain.enums import ContractStatus
-from domain.errors import NotFoundError, ResourceConflictError, ValidationFailedError
+from domain.errors import NotFoundError, ResourceConflictError
+from fastapi import APIRouter
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
 
 router = APIRouter()
 
@@ -76,7 +75,8 @@ async def create_contract(project_id: uuid.UUID, body: ContractBody,
     session.add(contract)
     await session.flush()
     await write_audit(session, auth, "contract_drafted", "contract", str(contract.id),
-                      new_refs={"version": contract.version})
+                      new_refs={"version": contract.version,
+                                "project_id": str(project_id)})
     return _out(contract)
 
 
@@ -150,10 +150,11 @@ async def approve_contract(contract_id: uuid.UUID, auth: AuthDep, session: Sessi
         contract.supersedes_id = contract.supersedes_id or old.id
     contract.approval_status = ContractStatus.APPROVED.value
     contract.approved_by = auth.user.id
-    contract.approved_at = datetime.now(timezone.utc)
+    contract.approved_at = datetime.now(UTC)
     await session.flush()
     await write_audit(session, auth, "contract_approved", "contract", str(contract.id),
                       new_refs={"version": contract.version,
+                                "project_id": str(contract.project_id),
                                 "superseded": [str(o.id) for o in prior]})
     return _out(contract)
 

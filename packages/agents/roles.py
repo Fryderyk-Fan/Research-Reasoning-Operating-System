@@ -1,7 +1,7 @@
 """Eight scientific agent roles with configs (spec §7.1) and versioned prompts."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 from domain.enums import AgentRole

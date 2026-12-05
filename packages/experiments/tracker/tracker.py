@@ -8,10 +8,8 @@ from pathlib import Path
 from typing import Any, Protocol
 
 import httpx
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from domain import models
+from sqlalchemy.ext.asyncio import AsyncSession
 from storage.object_store import ObjectStore
 
 

@@ -8,7 +8,6 @@
 from __future__ import annotations
 
 import hashlib
-import math
 import os
 import re
 from typing import Protocol
@@ -36,7 +35,7 @@ class HashingEmbedder:
         tokens = _TOKEN.findall(text.lower())
         feats: list[str] = []
         feats.extend(tokens)
-        feats.extend(f"{a} {b}" for a, b in zip(tokens, tokens[1:]))  # bigrams
+        feats.extend(f"{a} {b}" for a, b in zip(tokens, tokens[1:], strict=False))  # bigrams
         # char trigrams for CJK robustness
         chars = [t for t in tokens if len(t) == 1 and "一" <= t <= "鿿"]
         joined = "".join(chars)

@@ -1,29 +1,26 @@
 """FastAPI dependencies: auth, RBAC, service composition (spec §16.5, §13.1)."""
 from __future__ import annotations
 
-import os
 import uuid
 from dataclasses import dataclass
 from typing import Annotated, Any
-
-from fastapi import Depends, Header, Request
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from agents.runtime import AgentRunner
 from agents.stub_logic import make_responder
 from domain import models
 from domain.db import get_session_factory
-from domain.enums import WorkspaceRole
 from domain.errors import NotAuthorizedError, NotFoundError
 from domain.policies.research_policy import APPROVER_ROLES, READ_ROLES, WRITE_ROLES
 from domain.repositories.events import audit
 from experiments.run_service import RunService
+from fastapi import Depends, Header, Request
 from model_gateway.gateway import LocalStubProvider, ModelProvider, build_provider_from_env
 from retrieval.embeddings import get_embedding_provider
 from retrieval.evidence_bundle.builder import make_bundle_builder
 from retrieval.indexers import get_vector_index
 from security.crypto import auth_secret, hash_api_key, verify_token
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 from storage.object_store import ObjectStore, get_object_store
 
 _provider: ModelProvider | None = None

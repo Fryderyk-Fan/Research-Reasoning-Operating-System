@@ -3,13 +3,11 @@ from __future__ import annotations
 
 import uuid
 
+from app.deps import ServicesDep, get_project_scoped, workflow_services, write_audit
+from domain.enums import RiskLevel, WorkflowType
+from domain.policies.research_policy import risk_of
 from fastapi import APIRouter, Header
 from pydantic import BaseModel, Field
-
-from app.deps import AuthDep, ServicesDep, SessionDep, get_project_scoped, workflow_services, write_audit
-from domain.enums import RiskLevel, WorkflowType
-from domain.errors import ValidationFailedError
-from domain.policies.research_policy import risk_of
 from workflows.engine import create_instance, run_instance
 
 router = APIRouter()
@@ -217,15 +215,14 @@ async def start_execution(body: ExecutionRequest, services: ServicesDep,
     # risk check: remote backends are R3
     level = risk_of("remote_gpu_job" if body.backend in ("ssh", "slurm")
                     else "local_sandbox_run")
-    if level == RiskLevel.R3:
-        if not await _has_remote_execution_approval(services, body.project_id,
-                                                    str(body.protocol_id)):
-            from domain.errors import NotAuthorizedError
+    if level == RiskLevel.R3 and not await _has_remote_execution_approval(services, body.project_id,
+                                                str(body.protocol_id)):
+        from domain.errors import NotAuthorizedError
 
-            raise NotAuthorizedError(
-                "远程 GPU 作业需要显式审批（R3）；请先创建审批请求",
-                suggested_action="create_approval_request",
-            )
+        raise NotAuthorizedError(
+            "远程 GPU 作业需要显式审批（R3）；请先创建审批请求",
+            suggested_action="create_approval_request",
+        )
     context = {
         "task_prefix": f"exec_{uuid.uuid4().hex[:6]}",
         "project_id": str(body.project_id),
@@ -250,9 +247,8 @@ async def start_execution(body: ExecutionRequest, services: ServicesDep,
 
 
 async def _has_remote_execution_approval(services, project_id, protocol_id: str) -> bool:
-    from sqlalchemy import select
-
     from domain import models as m
+    from sqlalchemy import select
 
     stmt = select(m.ApprovalRequest).where(
         m.ApprovalRequest.project_id == project_id,

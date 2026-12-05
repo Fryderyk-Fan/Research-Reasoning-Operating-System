@@ -9,12 +9,14 @@ unit-testable without a server; live verification requires an SSH profile
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import shlex
 from pathlib import Path
 from typing import Any
 
 from domain.errors import SourceUnavailableError
+
 from experiments.execution_adapters.base import RunRequest, RunStatus
 
 
@@ -116,10 +118,8 @@ class SshAdapter:
 
             def _upload() -> None:
                 sftp = client.open_sftp()
-                try:
+                with contextlib.suppress(OSError):
                     sftp.mkdir(workdir)
-                except OSError:
-                    pass
                 with sftp.open(f"{workdir}/code.tar.gz", "wb") as fh:
                     fh.write(payload)
                 sftp.close()

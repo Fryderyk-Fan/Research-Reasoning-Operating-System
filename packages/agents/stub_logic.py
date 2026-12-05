@@ -10,6 +10,7 @@ Honesty contract (see model_gateway.LocalStubProvider):
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import re
 from typing import Any
@@ -546,10 +547,8 @@ def respond_extraction(system: str, messages: list, output_model: type) -> dict[
 def respond_generic(system: str, messages: list, output_model: type) -> dict[str, Any]:
     ctx = _context_from_messages(messages)
     goal = ""
-    try:
+    with contextlib.suppress(Exception):
         goal = json.loads(messages[-1].content).get("task_goal", "")
-    except Exception:
-        pass
     findings = []
     bundle = _bundle(ctx)
     for item in (bundle.get("supporting", []) + bundle.get("challenging", []))[:5]:

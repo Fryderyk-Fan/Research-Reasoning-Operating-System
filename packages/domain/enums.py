@@ -4,7 +4,7 @@ from __future__ import annotations
 import enum
 
 
-class StrEnum(str, enum.Enum):
+class StrEnum(enum.StrEnum):
     def __str__(self) -> str:  # pragma: no cover
         return self.value
 

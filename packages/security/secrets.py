@@ -22,7 +22,7 @@ class SecretStoreError(RuntimeError):
     pass
 
 
-def _fernet() -> "Fernet":
+def _fernet() -> Fernet:
     if not _HAS_CRYPTO:
         raise SecretStoreError(
             "cryptography 包不可用，拒绝以明文存储秘密；请安装 cryptography"

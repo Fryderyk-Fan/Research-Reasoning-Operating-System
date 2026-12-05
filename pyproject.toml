@@ -24,7 +24,7 @@ dependencies = [
     "python-multipart>=0.0.9",
     "sse-starlette>=2.1",
     "paramiko>=3.4",
-    "mcp>=1.2",
+    "mcp>=1.2,<2",
     "sympy>=1.13",
     "cryptography>=42",
 ]

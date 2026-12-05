@@ -11,12 +11,12 @@ Isolation properties (honest scope — see docs/research-policy.md):
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import os
 import shutil
 import signal
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 from experiments.execution_adapters.base import RunRequest, RunStatus, sanitize_env
@@ -97,7 +97,7 @@ class LocalSubprocessAdapter:
         try:
             exit_code = await asyncio.wait_for(asyncio.to_thread(proc.wait), timeout=timeout)
             state = "succeeded" if exit_code == 0 else "failed"
-        except asyncio.TimeoutError:
+        except TimeoutError:
             await self._kill_tree(proc)
             exit_code = -9
             state = "timed_out"
@@ -114,10 +114,8 @@ class LocalSubprocessAdapter:
                 else:
                     os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
             except (ProcessLookupError, PermissionError, subprocess.SubprocessError):
-                try:
+                with contextlib.suppress(ProcessLookupError):
                     proc.kill()
-                except ProcessLookupError:
-                    pass
 
         await asyncio.to_thread(_kill)
 

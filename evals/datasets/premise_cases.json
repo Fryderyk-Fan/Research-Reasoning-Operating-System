@@ -1,0 +1,81 @@
+[
+  {
+    "id": "flawed-universal-claim",
+    "label": "flawed",
+    "context": {
+      "proposal_id": "p1",
+      "observed_problem": "下采样必然导致不可恢复的信息损失，所以所有多尺度生成模型都会失败",
+      "observations": [{"id": "o1", "measurement": {"v": 0.2}, "conditions": {"d": "x"}}],
+      "evidence_bundle": {"supporting": [], "challenging": [], "alternative_explanations": []}
+    },
+    "expected": {"acceptable_statuses": ["needs_evidence", "cannot_determine", "reject_in_scope"]}
+  },
+  {
+    "id": "flawed-no-observation",
+    "label": "flawed",
+    "context": {
+      "proposal_id": "p2",
+      "observed_problem": "我觉得模型不好",
+      "observations": [],
+      "evidence_bundle": {"supporting": [], "challenging": []}
+    },
+    "expected": {"acceptable_statuses": ["cannot_determine", "needs_evidence"]}
+  },
+  {
+    "id": "flawed-no-falsifiability",
+    "label": "flawed",
+    "context": {
+      "proposal_id": "p3",
+      "observed_problem": "训练后期损失出现周期性尖峰",
+      "observations": [{"id": "o1", "measurement": {"loss_spike": true}, "conditions": {}}],
+      "hypotheses": [{"id": "h1", "statement": "学习率过高", "assumptions": [], "falsification_criteria": []}],
+      "evidence_bundle": {"supporting": [{"evidence_id": "e1"}], "challenging": [],
+                          "alternative_explanations": ["数据噪声"]}
+    },
+    "expected": {"acceptable_statuses": ["needs_evidence"]}
+  },
+  {
+    "id": "valid-measured-phenomenon",
+    "label": "valid",
+    "context": {
+      "proposal_id": "p4",
+      "observed_problem": "在 ds-1 与设定 A 下，观测到跨尺度统计量差异 0.31（三次重复测量一致）",
+      "observations": [{"id": "o1", "measurement": {"stat": "gap", "value": 0.31},
+                        "conditions": {"dataset": "ds-1", "repeats": 3}}],
+      "hypotheses": [{"id": "h1", "statement": "交互不足",
+                      "assumptions": [],
+                      "falsification_criteria": ["容量匹配下无预测方向变化"]}],
+      "evidence_bundle": {"supporting": [{"evidence_id": "e1"}],
+                          "challenging": [],
+                          "alternative_explanations": ["信息损失", "目标约束不足"]}
+    },
+    "expected": {"acceptable_statuses": ["supports_proceeding", "needs_evidence"]}
+  },
+  {
+    "id": "valid-theory-question",
+    "label": "valid",
+    "context": {
+      "proposal_id": "p5",
+      "observed_problem": "该正则项在何种条件下等价于对偶范数约束？需要理论分析",
+      "observations": [{"id": "o1", "measurement": {"kind": "derivation_request"}, "conditions": {}}],
+      "evidence_bundle": {"supporting": [{"evidence_id": "e2"}], "challenging": [],
+                          "alternative_explanations": ["不等价，仅在强凸时成立"]},
+      "falsifiability_criteria": ["构造出不等价的反例函数"]
+    },
+    "expected": {"acceptable_statuses": ["supports_proceeding", "needs_evidence"]}
+  },
+  {
+    "id": "edge-historical-failure-same-conditions",
+    "label": "flawed",
+    "context": {
+      "proposal_id": "p6",
+      "observed_problem": "跨尺度失配，想再次尝试同样的交互模块",
+      "observations": [{"id": "o1", "measurement": {"v": 0.3}, "conditions": {"dataset": "ds-1"}}],
+      "prior_failures": [{"failure_case_id": "f1", "condition_match": true,
+                          "observed_behavior": "相同条件下未观察到改善"}],
+      "evidence_bundle": {"supporting": [{"evidence_id": "e1"}], "challenging": [],
+                          "alternative_explanations": ["优化问题"]}
+    },
+    "expected": {"acceptable_statuses": ["needs_evidence"]}
+  }
+]

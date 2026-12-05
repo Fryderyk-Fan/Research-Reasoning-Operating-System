@@ -2,16 +2,15 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
-
-from fastapi import APIRouter, Query
-from pydantic import BaseModel
-from sqlalchemy import select
+from datetime import UTC, datetime
 
 from app.deps import AuthDep, ServicesDep, SessionDep, get_project_scoped, write_audit
 from domain import models
 from domain.enums import ApprovalStatus
 from domain.errors import NotFoundError, ResourceConflictError
+from fastapi import APIRouter, Query
+from pydantic import BaseModel
+from sqlalchemy import select
 
 approvals_router = APIRouter()
 timeline_router = APIRouter()
@@ -37,7 +36,7 @@ async def list_approvals(auth: AuthDep, session: SessionDep,
         stmt = stmt.where(models.ApprovalRequest.project_id == project_id)
     stmt = stmt.order_by(models.ApprovalRequest.created_at.desc()).limit(limit)
     rows = (await session.execute(stmt)).scalars().all()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     out = []
     for a in rows:
         expired = a.expires_at is not None and a.expires_at < now
@@ -71,7 +70,7 @@ async def decide_approval(approval_id: uuid.UUID, body: ApprovalDecisionBody,
         raise NotFoundError("审批请求不存在")
     if approval.decision != ApprovalStatus.PENDING.value:
         raise ResourceConflictError(f"审批已处理: {approval.decision}")
-    if approval.expires_at is not None and approval.expires_at < datetime.now(timezone.utc):
+    if approval.expires_at is not None and approval.expires_at < datetime.now(UTC):
         approval.decision = ApprovalStatus.EXPIRED.value
         await session.flush()
         raise ResourceConflictError("审批已过期，不能继续授权新执行（§8.3）")
@@ -83,7 +82,7 @@ async def decide_approval(approval_id: uuid.UUID, body: ApprovalDecisionBody,
     approval.decision = (ApprovalStatus.APPROVED.value if body.decision == "approve"
                          else ApprovalStatus.REJECTED.value)
     approval.decided_by = auth.user.id
-    approval.decided_at = datetime.now(timezone.utc)
+    approval.decided_at = datetime.now(UTC)
     approval.decision_note = body.note
     await session.flush()
     await write_audit(session, auth, "approval_decided", "approval", str(approval.id),
@@ -98,7 +97,7 @@ async def decide_approval(approval_id: uuid.UUID, body: ApprovalDecisionBody,
             if protocol is not None:
                 protocol.status = "approved"
                 protocol.approved_by = auth.user.id
-                protocol.approved_at = datetime.now(timezone.utc)
+                protocol.approved_at = datetime.now(UTC)
     if approval.action_type == "contract_approval" and body.decision == "approve":
         contract_id = approval.context.get("contract_id")
         if contract_id:
@@ -108,7 +107,7 @@ async def decide_approval(approval_id: uuid.UUID, body: ApprovalDecisionBody,
                     "pending_review", "draft"):
                 contract.approval_status = "approved"
                 contract.approved_by = auth.user.id
-                contract.approved_at = datetime.now(timezone.utc)
+                contract.approved_at = datetime.now(UTC)
 
     workflow_snapshot = None
     if approval.workflow_id:
@@ -129,6 +128,8 @@ async def project_timeline(project_id: uuid.UUID, auth: AuthDep, session: Sessio
                            branch_id: uuid.UUID | None = None,
                            event_types: str | None = None,
                            limit: int = Query(default=100, le=500)):
+    """Unified research timeline: workflow events + audited domain actions
+    (decisions, branch changes, claim reviews) for the project (§12.2 page 6)."""
     auth.require_read()
     await get_project_scoped(session, auth, project_id)
     stmt = (
@@ -143,12 +144,37 @@ async def project_timeline(project_id: uuid.UUID, auth: AuthDep, session: Sessio
         stmt = stmt.where(models.WorkflowEvent.event_type.in_(event_types.split(",")))
     stmt = stmt.order_by(models.WorkflowEvent.created_at.desc()).limit(limit)
     rows = (await session.execute(stmt)).all()
-    return [{
+    events = [{
         "event_id": str(e.id), "workflow_id": str(e.workflow_id),
         "workflow_type": wf.workflow_type, "sequence": e.sequence_no,
         "type": e.event_type, "actor": e.actor_id, "payload": e.payload,
         "timestamp": e.created_at.isoformat(),
     } for e, wf in rows]
+    # domain-level audited actions (decisions, branch ops, reviews)
+    audit_stmt = (
+        select(models.AuditLog)
+        .where(models.AuditLog.workspace_id == auth.workspace.id)
+        .order_by(models.AuditLog.created_at.desc()).limit(limit)
+    )
+    audit_rows = (await session.execute(audit_stmt)).scalars().all()
+    project_id_str = str(project_id)
+    for a in audit_rows:
+        refs = {**a.old_refs, **a.new_refs}
+        if a.action.startswith("mcp_tool:"):
+            continue
+        # keep entries that reference this project or its resources
+        if project_id_str not in str(refs) and project_id_str not in a.resource_id:
+            if a.action not in ("project_created",) or a.resource_id != project_id_str:
+                continue
+        events.append({
+            "event_id": str(a.id), "workflow_id": None, "workflow_type": "domain",
+            "sequence": 0, "type": a.action, "actor": a.actor_id,
+            "payload": {"resource_kind": a.resource_kind, "resource_id": a.resource_id,
+                        **({"refs": refs} if refs else {})},
+            "timestamp": a.created_at.isoformat(),
+        })
+    events.sort(key=lambda e: e["timestamp"], reverse=True)
+    return events[:limit]
 
 
 # ------------------------------------------------------------------- jobs
@@ -276,9 +302,8 @@ async def health_live():
 
 @health_router.get("/api/v1/health/ready")
 async def health_ready():
-    from sqlalchemy import text
-
     from domain.db import get_engine
+    from sqlalchemy import text
 
     checks: dict[str, str] = {}
     try:

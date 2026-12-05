@@ -10,18 +10,13 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from domain import models
 from domain.enums import (
-    ApprovalStatus,
     ProtocolStatus,
-    RiskLevel,
     RunState,
 )
 from domain.errors import (
@@ -30,11 +25,13 @@ from domain.errors import (
     ProtocolVersionMismatchError,
     ResourceConflictError,
 )
-from domain.events import EventType
 from domain.policies.research_policy import BudgetLimit, check_budget
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from storage.object_store import ObjectStore
+
 from experiments.execution_adapters import RunRequest, get_adapter
 from experiments.tracker.tracker import PostgresTracker
-from storage.object_store import ObjectStore
 
 
 def _hash_obj(obj: Any) -> str:
@@ -161,7 +158,7 @@ class RunService:
         run.state = status.state
         run.external_job_id = status.external_job_id
         run.log_uri = status.log_uri
-        run.started_at = datetime.now(timezone.utc)
+        run.started_at = datetime.now(UTC)
         await self.session.flush()
         return run
 
@@ -175,7 +172,7 @@ class RunService:
         run.state = status.state
         run.exit_code = status.exit_code
         if status.state in ("succeeded", "failed", "cancelled", "timed_out"):
-            run.finished_at = datetime.now(timezone.utc)
+            run.finished_at = datetime.now(UTC)
             await self._collect_outputs(run, adapter)
         await self.session.flush()
         return run
@@ -221,6 +218,6 @@ class RunService:
         adapter = get_adapter(run.backend, profile=backend_profile)
         await adapter.cancel(str(run.id))
         run.state = RunState.CANCELLED.value
-        run.finished_at = datetime.now(timezone.utc)
+        run.finished_at = datetime.now(UTC)
         await self.session.flush()
         return run

@@ -3,14 +3,13 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter
-from pydantic import BaseModel, Field
-from sqlalchemy import select
-
 from app.deps import AuthDep, SessionDep, get_project_scoped, write_audit
 from domain import models
 from domain.enums import BranchStatus
 from domain.errors import NotFoundError, ResourceConflictError
+from fastapi import APIRouter
+from pydantic import BaseModel, Field
+from sqlalchemy import select
 
 router = APIRouter()
 
@@ -54,7 +53,8 @@ async def create_branch(project_id: uuid.UUID, body: BranchCreate,
     session.add(branch)
     await session.flush()
     await write_audit(session, auth, "branch_forked", "branch", str(branch.id),
-                      new_refs={"parent_id": str(body.parent_id) if body.parent_id else None})
+                      new_refs={"project_id": str(project_id),
+                                "parent_id": str(body.parent_id) if body.parent_id else None})
     return {"id": str(branch.id), "name": branch.name, "status": branch.status}
 
 
@@ -82,8 +82,9 @@ async def update_branch_status(branch_id: uuid.UUID, body: BranchStatusUpdate,
     branch.status_reason = body.reason
     branch.reopen_conditions = body.reopen_conditions
     await write_audit(session, auth, "branch_status_changed", "branch", str(branch.id),
-                      old_refs={"status": old}, new_refs={"status": body.status,
-                                                          "reason": body.reason})
+                      old_refs={"status": old},
+                      new_refs={"status": body.status, "reason": body.reason,
+                                "project_id": str(branch.project_id)})
     return {"id": str(branch.id), "status": branch.status}
 
 

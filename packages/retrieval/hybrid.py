@@ -12,10 +12,10 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any
 
+from domain import models
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from domain import models
 from retrieval.indexers import VectorIndex
 
 _WORD = re.compile(r"[A-Za-z0-9_]+|[一-鿿]{1,}")

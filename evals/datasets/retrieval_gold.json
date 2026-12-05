@@ -1,0 +1,23 @@
+{
+  "corpus": [
+    {"key": "s1", "page": 3, "section": "3.2 Attention",
+     "text": "Scaled dot-product attention computes queries keys and values; attention weights are softmax of scaled dot products."},
+    {"key": "s2", "page": 4, "section": "3.2.2 Multi-Head",
+     "text": "Multi-head attention allows the model to jointly attend to information from different representation subspaces."},
+    {"key": "s3", "page": 7, "section": "5 Training",
+     "text": "We trained on WMT 2014 English-German with 4.5 million sentence pairs and batch size 25000 tokens."},
+    {"key": "s4", "page": 9, "section": "7 Conclusion",
+     "text": "A limitation is that attention cost grows quadratically with sequence length, which fails for very long documents."},
+    {"key": "s5", "page": 1, "section": "Abstract",
+     "text": "跨尺度生成模型在多分辨率数据上经常出现统计结构失配，我们测量了相邻尺度的二阶矩差异。"},
+    {"key": "s6", "page": 2, "section": "2 Method",
+     "text": "我们提出跨尺度交互模块，通过门控注意力在相邻尺度之间交换信息，假设高频细节可以从低频上下文恢复。"}
+  ],
+  "queries": [
+    {"q": "multi-head attention mechanism", "relevant_keys": ["s1", "s2"]},
+    {"q": "attention 计算复杂度 局限 长序列", "relevant_keys": ["s4"]},
+    {"q": "训练数据 WMT 批次大小", "relevant_keys": ["s3"]},
+    {"q": "跨尺度 统计结构 失配 测量", "relevant_keys": ["s5"]},
+    {"q": "跨尺度交互 门控注意力 高频恢复", "relevant_keys": ["s6"]}
+  ]
+}

@@ -9,21 +9,21 @@ agents cannot make body-text assertions (§6.2).
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
-
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from agents.runtime import AgentRunner
 from domain import models
 from domain.enums import IngestionStage, StageStatus
 from domain.errors import SourceUnavailableError
 from domain.schemas.agent_io import AgentTaskEnvelope, PaperExtraction
+from retrieval.indexers import VectorIndex
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from storage.object_store import ObjectStore, sha256_hex
+
 from ingestion.parsers.pdf import ParsedDocument, get_parser
 from ingestion.sources.external import ResolvedMetadata
-from retrieval.indexers import VectorIndex
-from storage.object_store import ObjectStore, sha256_hex
 
 STAGE_ORDER = [s.value for s in IngestionStage]
 
@@ -50,7 +50,7 @@ class IngestionPipeline:
         history = list(job.stage_history)
         history.append({
             "stage": stage.value, "status": status.value,
-            "at": datetime.now(timezone.utc).isoformat(), **(detail or {}),
+            "at": datetime.now(UTC).isoformat(), **(detail or {}),
         })
         job.stage_history = history
         idx = STAGE_ORDER.index(stage.value)

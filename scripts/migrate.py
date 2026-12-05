@@ -1,7 +1,6 @@
 """Database migration runner (wraps alembic; spec §16.7)."""
 from __future__ import annotations
 
-import os
 import sys
 from pathlib import Path
 

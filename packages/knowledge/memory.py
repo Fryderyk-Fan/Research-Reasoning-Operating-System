@@ -11,16 +11,28 @@ import re
 import uuid
 from typing import Any
 
+from domain import models
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from domain import models
 
 _TOKEN = re.compile(r"[A-Za-z0-9_]+|[一-鿿]")
 
 
 def _tokens(text: str) -> set[str]:
-    return {t.lower() for t in _TOKEN.findall(text or "") if len(t) > 1}
+    """Latin words + CJK bigrams (single CJK chars are too weak to match on)."""
+    raw = _TOKEN.findall(text or "")
+    tokens: set[str] = set()
+    cjk_run: list[str] = []
+    for t in raw:
+        if "一" <= t <= "鿿":
+            cjk_run.append(t)
+        else:
+            if len(t) > 1:
+                tokens.add(t.lower())
+            cjk_run = []
+        if len(cjk_run) >= 2:
+            tokens.add("".join(cjk_run[-2:]))
+    return tokens
 
 
 def _similarity(a: str, b: str) -> float:
@@ -33,10 +45,7 @@ def _similarity(a: str, b: str) -> float:
 def _conditions_match(stored: dict[str, Any], queried: dict[str, Any]) -> bool:
     if not queried:
         return False
-    for key, value in queried.items():
-        if key in stored and stored[key] != value:
-            return False
-    return True
+    return all(not (key in stored and stored[key] != value) for key, value in queried.items())
 
 
 async def find_prior_failures(
