@@ -1,3 +1,4 @@
+# 基础设施（插件本体经 pip 安装，不在容器中运行）
 services:
   postgres:
     image: postgres:16-alpine
@@ -29,36 +30,6 @@ services:
     command: mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri sqlite:///mlflow.db
     ports:
       - "5000:5000"
-
-  api:
-    build:
-      context: .
-      dockerfile: services/api/Dockerfile
-    env_file: .env
-    depends_on:
-      postgres:
-        condition: service_healthy
-    ports:
-      - "8000:8000"
-
-  worker:
-    build:
-      context: .
-      dockerfile: services/api/Dockerfile
-    env_file: .env
-    command: python services/workers/main.py
-    depends_on:
-      postgres:
-        condition: service_healthy
-
-  web:
-    build:
-      context: .
-      dockerfile: apps/web/Dockerfile
-    ports:
-      - "5173:80"
-    depends_on:
-      - api
 
 volumes:
   pgdata:

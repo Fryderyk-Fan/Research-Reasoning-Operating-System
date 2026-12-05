@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import numpy as np
-
 from retrieval.embeddings import HashingEmbedder, cosine_topk
 from retrieval.hybrid import HybridRetriever, plan_queries
 

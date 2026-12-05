@@ -1,76 +1,51 @@
-# 部署与远程执行
+# 部署与配置
 
-## 本地开发（Windows/macOS/Linux）
-
-```bash
-cp .env.example .env
-python scripts/bootstrap.py
-# PostgreSQL：docker compose up -d postgres，或任何可达实例（便携版亦可）
-python scripts/migrate.py upgrade
-uvicorn app.main:app --app-dir services/api --reload
-python services/workers/main.py     # 可选：独立 worker（API 内也可同步驱动）
-npm run dev
-```
-
-依赖缺失时的行为：数据库不可达 → `/health/ready` 报 error；Docker 守护进程不可达 →
-docker 后端提交返回 `SOURCE_UNAVAILABLE`（绝不伪造成功）；模型未配置 → local_stub（明确标注）。
-
-## Docker Compose（推荐部署）
+## 本地（插件模式）
 
 ```bash
-docker compose up -d postgres api worker web       # 基础栈
-docker compose --profile qdrant up -d qdrant       # 可选向量库（VECTOR_INDEX_BACKEND=qdrant）
-docker compose --profile mlflow up -d mlflow       # 可选实验跟踪
+python -m venv .venv && .venv/Scripts/pip install -e ".[dev]"
+bash scripts/dev_db.sh start        # 便携 PG；或 docker compose up -d postgres
+.venv/Scripts/python -m cli.main init      # 迁移 + 本地工作区 + .mcp.json
+.venv/Scripts/python -m cli.main serve     # MCP stdio（宿主接入点）
+.venv/Scripts/python -m cli.main worker    # 可选：长任务守护进程
 ```
+
+`init` 生成的 `.mcp.json` 即宿主配置。Claude Code 直接读取项目根 `.mcp.json`；
+其他宿主把 `mcpServers.researchos` 段并入其 MCP 设置。
+
+## 环境变量（.env）
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `DATABASE_URL` / `DATABASE_URL_SYNC` | 本机 54329 便携库 | 任何 PostgreSQL 均可 |
+| `DEFAULT_MODEL_PROVIDER` | `local_stub` | `openai_compatible` 接真实模型 |
+| `MODEL_API_BASE_URL/KEY/NAME` | 空 | OpenAI 兼容端点 |
+| `EMBEDDING_PROVIDER` | hashing | `openai_compatible` 换神经向量 |
+| `VECTOR_INDEX_BACKEND` | `pg_numpy` | `qdrant`（配 `QDRANT_URL`） |
+| `OBJECT_STORE_PATH` | `./data/object-store` | 内容寻址对象存储 |
+| `RUN_SANDBOX_ROOT` | `./data/runs` | 执行沙箱根目录 |
+| `RESEARCHOS_LOCAL_MODE` | `1` | stdio 本地信任；`0` 时工具需 api_key |
+| `ZOTERO_API_KEY/LIBRARY_ID`、`OPENALEX_CONTACT_EMAIL` | 空 | 未配置时相应功能报 `SOURCE_UNAVAILABLE` |
+| `ENABLE_DOCKER/SSH/SLURM_EXECUTION` | `false` | 远程后端为 R3 审批门禁 |
 
 ## 执行后端
 
-### local（默认）
-沙箱目录 `RUN_SANDBOX_ROOT/<run_id>/work`（仓库副本，不写回源目录）；环境变量白名单+秘密清洗；
-超时进程树终止。**网络不在 OS 层隔离** —— 需要网络隔离请用 docker 后端（适配器自述
-`describe_isolation()` 如实说明）。
+- **local**：沙箱副本 + 环境清洗 + 超时进程树终止；网络不在 OS 层隔离（需隔离用 docker）。
+- **docker**：`--network none --read-only` 非 root 限额容器；守护进程不可达 → 明确报错。
+- **ssh / slurm**：R3 审批后使用；命令构造与状态解析有合同测试，实机验证为待办。
 
-### docker
-```dotenv
-ENABLE_DOCKER_EXECUTION=true
-```
-容器参数（`DockerAdapter.build_run_argv`，单元测试锁定）：`--network none --read-only
---user 65534:65534 --memory/--cpus 限额 -v repo:/repo:ro -v outputs:/outputs:rw`；
-秘密形态的环境变量不转发。守护进程不可达 → 明确报错。
-
-### ssh（R3，需审批）
-`ExecutionProfile.config = {host, user, key_path, port, remote_root}`；
-流程：打包代码（sha256 清单）→ sftp 上传 → nohup 启动 + pid 文件 → 轮询 → 取回日志/产物。
-网络中断后按 pid/exit_code 文件恢复轮询，不重复启动。
-
-### slurm（R3，需审批）
-`ExecutionProfile.config = {partition, account, gpus, cpus, mem, walltime}`；
-`render_sbatch_script` 生成提交脚本；`squeue %T` / `sacct State,ExitCode` 解析映射到
-run 状态（录制输出单测）。可经 SSH 跳板提交（`SlurmAdapter(via_ssh=...)`）。
-
-## 模型与嵌入
-
-| 环境变量 | 说明 |
-|---|---|
-| `DEFAULT_MODEL_PROVIDER` | `local_stub`（默认，离线确定性）/ `openai_compatible` |
-| `MODEL_API_BASE_URL` `MODEL_API_KEY` `DEFAULT_MODEL_NAME` | OpenAI 兼容端点 |
-| `EMBEDDING_PROVIDER` | 空=hashing（离线）/ `openai_compatible` |
-| `VECTOR_INDEX_BACKEND` | `pg_numpy`（默认）/ `qdrant`（需 `QDRANT_URL`） |
-
-## 外部文献源
-
-`ZOTERO_API_KEY/ZOTERO_LIBRARY_ID`、`OPENALEX_CONTACT_EMAIL`、`SEMANTIC_SCHOLAR_API_KEY`。
-未配置时相应端点返回 `SOURCE_UNAVAILABLE` 与配置指引；外部检索结果标记
-`external_unverified`，须导入核验后才能作为证据引用。
-
-## 备份 / 恢复 / 重建索引
+## 备份 / 恢复 / 重建
 
 ```bash
 python scripts/backup.py     # pg_dump + 对象存储归档 + sha256 清单
-pg_restore -d researchos data/backups/<ts>/database.dump
-python scripts/reindex.py    # 向量索引为派生数据，随时可重建
+python scripts/reindex.py    # 索引为派生数据，可随时重建
 ```
 
-## 无 make 环境
+## 故障速查
 
-Makefile 每个目标对应 `scripts/*.py` 或 pytest/npm 命令（见 Makefile 注释与 README）。
+| 症状 | 处理 |
+|---|---|
+| MCP 工具报数据库错误 | `researchos doctor`；`bash scripts/dev_db.sh start` |
+| 执行工作流停在 waiting_for_external_job | `researchos worker` 常驻，或 `resume_workflow` 工具（幂等） |
+| 模型错误 `MODEL_PROVIDER_ERROR` | 检查 MODEL_API_*；工作流可 resume |
+| 导入失败 | `researchos status` 看任务阶段错误；`retry_job` |

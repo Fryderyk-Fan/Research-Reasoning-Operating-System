@@ -1,28 +1,19 @@
-# ResearchOS developer entrypoints.
-# On machines without `make`, every target maps 1:1 to a scripts/*.py command
-# (see docs/deployment.md §"Without make").
-
 PY ?= python
-PIP ?= $(PY) -m pip
 
-.PHONY: bootstrap dev-up dev-down db-migrate db-revision test test-unit test-integration \
-        test-contracts test-e2e test-security eval-smoke eval-full web-install web-build \
-        web-test lint reindex backup seed-demo demo-workflow
+.PHONY: bootstrap db-up db-down migrate test test-unit test-integration \
+        test-contracts test-e2e test-security eval-smoke eval-full lint demo
 
-bootstrap:            ## Create venv, install backend+frontend deps
+bootstrap:
 	$(PY) scripts/bootstrap.py
 
-dev-up:               ## Start postgres (+optional qdrant/mlflow) via docker compose
-	docker compose up -d postgres
+db-up:
+	bash scripts/dev_db.sh start
 
-dev-down:
-	docker compose down
+db-down:
+	bash scripts/dev_db.sh stop
 
-db-migrate:
-	$(PY) scripts/migrate.py upgrade
-
-db-revision:
-	$(PY) scripts/migrate.py revision --autogenerate
+migrate:
+	$(PY) -m cli.main migrate
 
 test: test-unit test-integration test-contracts
 
@@ -47,26 +38,8 @@ eval-smoke:
 eval-full:
 	$(PY) -m evals.run --suite full
 
-web-install:
-	npm install
-
-web-build:
-	npm run build --workspace apps/web
-
-web-test:
-	npm run test --workspace apps/web
-
 lint:
-	$(PY) -m ruff check packages services tests evals scripts
+	$(PY) -m ruff check packages tests evals scripts
 
-reindex:
-	$(PY) scripts/reindex.py
-
-backup:
-	$(PY) scripts/backup.py
-
-seed-demo:
-	$(PY) scripts/seed_demo_data.py
-
-demo-workflow:
-	$(PY) scripts/demo_workflow.py
+demo:
+	$(PY) -m cli.main demo

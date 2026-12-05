@@ -1,95 +1,91 @@
 # ResearchOS
 
-以科学推理为核心的完整科研 Agent 系统 —— 问题优先、证据驱动、独立批判、受控实验、演化中的研究记忆。
+**辅助科研 Agent 的插件**：为 Claude Code / Cursor 等宿主 Agent 提供证据、记忆与科研门禁。
+宿主 Agent 负责推理与交互；ResearchOS 负责它自己做不好的四件事——
 
-> ResearchOS = 科研状态机 + 证据知识引擎 + 独立科研 Agent + 受控实验 + 研究记忆 + 交互工作台。
-> 它不以"自动产出论文/刷 SOTA"为目标；成功标准是：知道什么时候该查证、推导、质疑、实验、承认不知道、建议停止。
+1. **证据绑定**：论文解析到 span 级，混合检索返回带页码出处的 EvidenceBundle；编造引用在服务端被剥离并记录
+2. **独立批判**：双阶段盲审协议——预审在服务端的盲上下文（不含你的拟议方法）中完成，之后才揭示方案做后审
+3. **实验门禁**：协议审批→版本冻结→沙箱真实执行→8 项完整性检查（指标漂移/测试集泄漏/种子覆盖…）；未批准=无法执行
+4. **科研记忆**：条件化失败案例、决策历史、研究时间线——三个月后相似的 Idea 会自动召回当年的失败与未排除解释
 
-## 架构一览
+> 不是聊天机器人，不是论文生成器。成功标准是：知道什么时候该查证、推导、质疑、实验、承认不知道。
 
-```
-apps/web (React/TS/Vite)  ←HTTP/SSE→  services/api (FastAPI)
-                                        ├─ packages/workflows  持久化科研状态机（事件溯源+守卫+审批）
-                                        ├─ packages/agents     八职责 Agent（盲审上下文/输出校验/证据引用检查）
-                                        ├─ packages/retrieval  混合检索（PG FTS+子串+向量+RRF→EvidenceBundle）
-                                        ├─ packages/ingestion  PDF→span→知识抽取（span 对齐验证）
-                                        ├─ packages/experiments 协议门禁/执行适配器(local·docker·ssh·slurm)/完整性审查
-                                        ├─ packages/knowledge  失败记忆/决策历史
-                                        └─ PostgreSQL（事实源）+ 内容寻址对象存储
-services/workers  持久工作流执行器        services/mcp  对外科研工具（同一套权限与门禁）
-```
-
-## 快速开始
-
-**一键启动（推荐）**：
+## 安装与接入（5 分钟）
 
 ```bash
-bash scripts/dev_up.sh        # 数据库→迁移→API→Worker→前端，全自动
-# Windows 也可直接双击 start.bat
-bash scripts/dev_down.sh      # 停止（--with-db 连数据库一起停）
+# 1. 安装（Python ≥3.11）
+python -m venv .venv && .venv/Scripts/pip install -e ".[dev]"   # POSIX: .venv/bin/pip
+
+# 2. 数据库：docker compose up -d postgres（或任何 PostgreSQL；改 .env 的 DATABASE_URL）
+bash scripts/dev_db.sh start        # 便携版 PostgreSQL 也可
+
+# 3. 初始化：迁移 + 本地工作区 + 生成 .mcp.json
+.venv/Scripts/python -m cli.main init
+
+# 4. 验证
+.venv/Scripts/python -m cli.main demo     # 完整科研闭环演示（真实执行）
 ```
 
-首次运行会自动创建 `.env`、安装前后端依赖；日志在 `data/logs/`，
-启动完成后访问 http://localhost:5173（前端）与 http://localhost:8000/api/docs（API）。
+`init` 会在项目根写入 `.mcp.json`。**Claude Code** 打开本目录即自动接入；
+其他宿主把同一段配置加入其 MCP 设置即可。把
+`integrations/claude-code/researchos/` 复制到 `~/.claude/skills/`（或项目
+`.claude/skills/`）可让宿主掌握推荐工作流。
 
-**手动分步**：
+## 宿主 Agent 的典型流程
 
-```bash
-# 1. 环境（Python ≥3.11, Node ≥20, PostgreSQL 16+）
-cp .env.example .env            # 编辑数据库与模型配置
-python scripts/bootstrap.py     # venv + 依赖 + 前端
-
-# 2. 数据库（二选一）
-docker compose up -d postgres   # Docker
-# 或指向任何 PostgreSQL：编辑 .env 的 DATABASE_URL / DATABASE_URL_SYNC
-
-python scripts/migrate.py upgrade
-
-# 3. 端到端演示（论文导入→独立审查→协议审批→真实沙箱执行→完整性→失败记忆）
-python scripts/demo_workflow.py
-
-# 4. 服务
-uvicorn app.main:app --app-dir services/api --reload   # API :8000
-python services/workers/main.py                        # 工作流 Worker
-npm run dev                                            # 前端 :5173
-python services/mcp/server.py                          # MCP（stdio，需 RESEARCHOS_MCP_API_KEY）
 ```
+list_projects
+save_research_contract            # 确立问题/约束/停止条件（批准=冻结版本）
+begin_idea_audit                  # 阶段1：拿回盲上下文+12项清单（方案被服务端扣留）
+  └─ 派生无方案的子代理完成预审       # 真正的独立批判
+submit_pre_audit                  # 服务端校验证据引用 → 此刻才揭示方案
+submit_post_audit(+hypotheses)    # 后审+候选假设入库（pending_review）
+find_prior_failures               # 推荐任何方法前先查历史失败
+propose_experiment_protocol       # 协议草案（主指标+哈希+种子+判定准则）
+approve_protocol(user_confirmation="用户原话")   # 批准即冻结
+request_experiment_execution      # 沙箱真实执行（未批准 → 拒绝）
+get_run_results / run_integrity_check            # 指标/产物/8项完整性
+record_research_decision / get_research_timeline # 记忆与时间线
+```
+
+完整工具说明：[docs/mcp-tools.md](docs/mcp-tools.md)。
+
+## CLI
+
+| 命令 | 用途 |
+|---|---|
+| `researchos init` | 初始化 + 生成 MCP 配置 |
+| `researchos serve` | MCP stdio server（宿主接入点） |
+| `researchos worker` | 工作流守护进程（恢复挂起的执行） |
+| `researchos status` / `doctor` | 状态摘要 / 环境自检 |
+| `researchos approve [id] [--reject]` | 审批（列表/决定） |
+| `researchos import paper.pdf --doi ...` | 导入论文 |
+| `researchos demo` | 端到端演示 |
+| `researchos migrate` | 数据库迁移 |
+
+## 模型配置
+
+默认 `local_stub`（离线确定性规则，输出全程标注 provider）——用于开发/测试与
+"宿主即推理者"模式。自主工作流（`researchos demo`、引擎驱动的 idea_audit）
+可接真实模型：`.env` 设置 `DEFAULT_MODEL_PROVIDER=openai_compatible` +
+`MODEL_API_BASE_URL/KEY/NAME`，业务流程零改动。
 
 ## 测试与评测
 
 ```bash
-make test          # 单元 + 集成（真实 PG/PDF/子进程）+ 合同测试
-make test-e2e      # 验收场景 AC-03/06/07/08/10
-make test-security # 注入防护/租户隔离
-make eval-smoke    # 科研质量评测（前提审查 + 完整性注入）
-npm run test       # 前端组件测试
+make test          # 单元 + 集成（真实 PG/PDF/子进程执行）+ 合同
+make test-e2e      # 验收场景 AC-03/06/07/08/10 + 宿主盲审全链路
+make eval-full     # 科研质量评测（前提审查/检索召回/完整性注入）
 ```
 
-当前状态与逐项需求映射：**[docs/requirements-traceability.md](docs/requirements-traceability.md)**（含未验证边界的诚实声明）。
-
-## 模型配置（重要）
-
-默认 `DEFAULT_MODEL_PROVIDER=local_stub`：**确定性规则提供器**，仅用于离线开发与测试 —
-它让状态机、盲审过滤、证据绑定、审批门禁、真实执行等全部机制可运行、可测试，
-但其"认知"是规则而非真实模型判断（所有输出在 `agent_invocations` 中标注 provider）。
-接入真实模型：
-
-```dotenv
-DEFAULT_MODEL_PROVIDER=openai_compatible
-MODEL_API_BASE_URL=https://your-endpoint/v1
-MODEL_API_KEY=sk-...
-DEFAULT_MODEL_NAME=your-model
-```
-
-业务流程无需任何修改；接入后请重跑 `make eval-full` 更新科研质量报告。
+逐项需求映射与诚实边界声明：[docs/requirements-traceability.md](docs/requirements-traceability.md)
 
 ## 文档
 
-- [架构](docs/architecture.md) · [数据模型](docs/data-model.md) · [科研政策](docs/research-policy.md)
-- [Agent 协议](docs/agent-protocols.md) · [API](docs/api.md) · [部署与远程执行](docs/deployment.md)
-- [运维手册](docs/operator-manual.md) · [ADR](docs/decisions/)
-- [需求追踪矩阵](docs/requirements-traceability.md)
+[架构](docs/architecture.md) · [MCP 工具](docs/mcp-tools.md) · [数据模型](docs/data-model.md) ·
+[科研政策](docs/research-policy.md) · [Agent 协议](docs/agent-protocols.md) ·
+[部署](docs/deployment.md) · [ADR](docs/decisions/)
 
 ## 许可
 
-MIT（见 LICENSE）。
+MIT

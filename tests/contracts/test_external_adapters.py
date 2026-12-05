@@ -10,7 +10,6 @@ import json
 
 import httpx
 import pytest
-
 from domain.errors import SourceUnavailableError
 from ingestion.sources.external import (
     ArxivResolver,

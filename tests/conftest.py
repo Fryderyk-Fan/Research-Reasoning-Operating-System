@@ -1,4 +1,4 @@
-"""Test fixtures: real PostgreSQL (researchos_test), ASGI client, auth helpers.
+"""Test fixtures: real PostgreSQL (researchos_test), service facade, local auth.
 
 Tests run against a real database — no mocked persistence. Each test executes
 inside an outer transaction that is rolled back afterwards.
@@ -15,7 +15,6 @@ import pytest_asyncio
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "packages"))
-sys.path.insert(0, str(ROOT / "services" / "api"))
 
 TEST_DB_URL = os.environ.get(
     "TEST_DATABASE_URL", "postgresql+asyncpg://researchos@127.0.0.1:54329/researchos_test"
@@ -26,12 +25,10 @@ os.environ.setdefault("OBJECT_STORE_BACKEND", "filesystem")
 os.environ.setdefault("OBJECT_STORE_PATH", str(ROOT / "data" / "test-object-store"))
 os.environ.setdefault("RUN_SANDBOX_ROOT", str(ROOT / "data" / "test-runs"))
 os.environ.setdefault("AUTH_SECRET", "test-secret-not-for-production")
-os.environ.setdefault("ALLOW_LOCAL_DEV_AUTH", "true")
 os.environ.setdefault("PDF_PARSER", "pypdf")
 
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine  # noqa: E402
-
 from domain.models import Base  # noqa: E402
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine  # noqa: E402
 
 TRIGGER_SQL = """
 CREATE OR REPLACE FUNCTION document_spans_tsv_update() RETURNS trigger AS $$
@@ -41,12 +38,12 @@ BEGIN
 END
 $$ LANGUAGE plpgsql;
 """
+TRIGGER_SQL_DROP = "DROP TRIGGER IF EXISTS document_spans_tsv_trigger ON document_spans;"
 TRIGGER_SQL2 = """
 CREATE TRIGGER document_spans_tsv_trigger
 BEFORE INSERT OR UPDATE OF text ON document_spans
 FOR EACH ROW EXECUTE FUNCTION document_spans_tsv_update();
 """
-TRIGGER_SQL_DROP = "DROP TRIGGER IF EXISTS document_spans_tsv_trigger ON document_spans;"
 
 
 @pytest_asyncio.fixture(scope="session", loop_scope="session")
@@ -92,43 +89,69 @@ async def db_session(db_engine):
 
 
 @pytest_asyncio.fixture()
-async def client(db_session):
-    """HTTP client wired to the test session (ASGI transport, real app)."""
-    import httpx
+async def svc(db_session):
+    """Service facade bound to a fresh local identity (owner role)."""
+    from appsvc import ResearchOS
+    from appsvc.auth import AuthContext
+    from domain import models
 
-    from app.deps import db_session as db_session_dep
-    from app.main import create_app
-
-    app = create_app()
-
-    async def override_session():
-        yield db_session
-
-    app.dependency_overrides[db_session_dep] = override_session
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
-        yield c
-
-
-@pytest_asyncio.fixture()
-async def auth_headers(client):
-    email = f"user_{uuid.uuid4().hex[:8]}@example.com"
-    resp = await client.post("/api/v1/auth/register", json={
-        "email": email, "password": "test-password-123", "display_name": "Tester",
-    })
-    assert resp.status_code == 201, resp.text
-    token = resp.json()["access_token"]
-    return {"Authorization": f"Bearer {token}"}
+    suffix = uuid.uuid4().hex[:8]
+    user = models.User(email=f"u_{suffix}@test.local", display_name="Tester")
+    db_session.add(user)
+    await db_session.flush()
+    workspace = models.Workspace(owner_id=user.id, name=f"ws_{suffix}")
+    db_session.add(workspace)
+    await db_session.flush()
+    db_session.add(models.WorkspaceMember(workspace_id=workspace.id,
+                                          user_id=user.id, role="owner"))
+    await db_session.flush()
+    auth = AuthContext(user=user, workspace=workspace, role="owner")
+    return ResearchOS(db_session, auth)
 
 
 @pytest_asyncio.fixture()
-async def project(client, auth_headers):
-    resp = await client.post("/api/v1/projects", json={
-        "title": "跨尺度生成结构研究", "description": "测试项目",
-        "research_types": ["phenomenon_explanation"],
-    }, headers=auth_headers)
-    assert resp.status_code == 201, resp.text
-    return resp.json()
+async def project(svc):
+    return await svc.create_project("跨尺度生成结构研究", "测试项目",
+                                    ["phenomenon_explanation"])
+
+
+@pytest_asyncio.fixture()
+async def viewer_svc(db_session, svc):
+    """Second identity in the SAME workspace with viewer role."""
+    from appsvc import ResearchOS
+    from appsvc.auth import AuthContext
+    from domain import models
+
+    viewer = models.User(email=f"v_{uuid.uuid4().hex[:8]}@test.local",
+                         display_name="Viewer")
+    db_session.add(viewer)
+    await db_session.flush()
+    db_session.add(models.WorkspaceMember(workspace_id=svc.auth.workspace.id,
+                                          user_id=viewer.id, role="viewer"))
+    await db_session.flush()
+    auth = AuthContext(user=viewer, workspace=svc.auth.workspace, role="viewer")
+    return ResearchOS(db_session, auth)
+
+
+@pytest_asyncio.fixture()
+async def outsider_svc(db_session):
+    """Identity in a DIFFERENT workspace (tenant isolation tests)."""
+    from appsvc import ResearchOS
+    from appsvc.auth import AuthContext
+    from domain import models
+
+    suffix = uuid.uuid4().hex[:8]
+    user = models.User(email=f"o_{suffix}@test.local", display_name="Outsider")
+    db_session.add(user)
+    await db_session.flush()
+    workspace = models.Workspace(owner_id=user.id, name=f"ws_other_{suffix}")
+    db_session.add(workspace)
+    await db_session.flush()
+    db_session.add(models.WorkspaceMember(workspace_id=workspace.id,
+                                          user_id=user.id, role="owner"))
+    await db_session.flush()
+    auth = AuthContext(user=user, workspace=workspace, role="owner")
+    return ResearchOS(db_session, auth)
 
 
 FIXTURE_PDF = ROOT / "evals" / "fixtures" / "attention_is_all_you_need.pdf"

@@ -9,10 +9,7 @@ description = "ResearchOS: a scientific-reasoning-centred research agent system"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 dependencies = [
-    "fastapi>=0.115",
-    "uvicorn[standard]>=0.30",
     "pydantic>=2.8",
-    "pydantic-settings>=2.4",
     "sqlalchemy[asyncio]>=2.0.32",
     "asyncpg>=0.29",
     "psycopg[binary]>=3.2",
@@ -21,13 +18,14 @@ dependencies = [
     "pypdf>=4.3",
     "numpy>=2.0",
     "pyyaml>=6.0",
-    "python-multipart>=0.0.9",
-    "sse-starlette>=2.1",
     "paramiko>=3.4",
     "mcp>=1.2,<2",
     "sympy>=1.13",
     "cryptography>=42",
 ]
+
+[project.scripts]
+researchos = "cli.main:main"
 
 [project.optional-dependencies]
 dev = [
@@ -48,8 +46,8 @@ where = ["packages"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
-pythonpath = ["packages", "services/api", "services/mcp", "services/workers"]
-testpaths = ["tests", "packages", "services", "evals"]
+pythonpath = ["packages"]
+testpaths = ["tests", "evals"]
 addopts = "-q"
 
 [tool.ruff]

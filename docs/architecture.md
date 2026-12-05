@@ -3,7 +3,7 @@
 ## 逻辑视图
 
 ```
-UI (React) ←HTTP+SSE→ API (FastAPI) ←→ Orchestrator/WorkflowEngine
+宿主 Agent ←MCP stdio→ mcpserver → appsvc 服务门面 ←→ WorkflowEngine
    │                     │                     │
    │                     ├─ 鉴权/RBAC/审计      ├─ Agents（八职责, 模型网关）
    │                     ├─ 领域校验            ├─ Retrieval（EvidenceBundle）
@@ -26,12 +26,12 @@ UI (React) ←HTTP+SSE→ API (FastAPI) ←→ Orchestrator/WorkflowEngine
 
 ## 依赖方向
 
-`domain`（无基础设施依赖）← `retrieval/agents/experiments/ingestion` ← `workflows` ← `services/api|mcp|workers` ← `apps/web`（仅公开 API）。
+`domain`（无基础设施依赖）← `retrieval/agents/experiments/ingestion` ← `workflows` ← `appsvc`（服务门面）← `mcpserver` / `cli`（宿主可替换）。
 模型供应商、向量库、执行后端、文献源全部经接口注入（`ModelProvider`/`VectorIndex`/`ResearchExecutionAdapter`/resolver 协议类）。
 
-## 进程拓扑
+## 进程拓扑（ADR-09 插件形态）
 
-- `api-server`：同步请求 + SSE；长任务返回 202 + workflow_id。
-- `workflow-worker`（`services/workers/main.py`）：轮询 queued/waiting_external 实例；崩溃后以 checkpoint 恢复；外部作业用外部 ID 恢复轮询，幂等键防重复提交。
-- `mcp-server`：stdio/SSE；API Key 认证；与 Web 相同的门禁。
-- 开发与测试可全部在 API 进程内同步驱动工作流（当前测试即如此），生产用 worker 解耦。
+- `researchos serve`（MCP stdio）：宿主 Agent 的接入点；工具直接调用 `packages/appsvc` 服务门面。
+- `researchos worker`：轮询 queued/waiting_external 实例；崩溃后按 checkpoint 恢复；幂等键防重复提交。
+- `researchos` CLI：init/approve/status/import/demo 等带外操作。
+- 业务逻辑唯一入口是 `appsvc.ResearchOS`（角色校验/租户隔离/门禁/审计）；MCP、CLI、测试共用。

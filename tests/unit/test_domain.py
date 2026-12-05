@@ -1,9 +1,7 @@
 """Domain unit tests: enums, schemas, guards, policy (spec §19.1)."""
 from __future__ import annotations
 
-import pytest
-
-from domain.enums import EpistemicStatus, EvidenceRelation, RiskLevel
+from domain.enums import EpistemicStatus, EvidenceRelation, ResearchState, RiskLevel
 from domain.policies.guards import can_transition, check_guard
 from domain.policies.research_policy import (
     BudgetLimit,
@@ -16,7 +14,6 @@ from domain.schemas.agent_io import (
     PremiseAudit,
     ProtocolBody,
 )
-from domain.enums import ResearchState
 
 
 class TestEpistemicVocabulary:
