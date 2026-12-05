@@ -26,3 +26,10 @@ data/
 Thumbs.db
 .claude/
 evals/results/
+
+# 内部开发文档（不上传 GitHub，本地保留）
+.claude/
+evals/results/
+docs/decisions/
+docs/requirements-traceability.md
+docs/*规格说明书*

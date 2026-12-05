@@ -101,6 +101,9 @@ make test        # 156 项：单元 + 集成（真实 PG/PDF/子进程执行）+
 make eval-full   # 科研质量评测：前提审查 / 检索召回 / 完整性注入检出
 ```
 
+诚实边界：模型认知默认为 `local_stub`（接真实模型见上文）；Docker/SSH/Slurm 执行后端
+与 Zotero/OpenAlex 等外部源为"合同测试已过、实机验证待做"；SQLite 免 PG 模式为后续计划。
+
 ## 项目结构
 
 ```
@@ -124,8 +127,7 @@ docs/           架构 · MCP 工具 · 数据模型 · 科研政策 · ADR · �
 
 [架构](docs/architecture.md) · [MCP 工具参考](docs/mcp-tools.md) · [数据模型](docs/data-model.md) ·
 [科研政策](docs/research-policy.md) · [Agent 协议](docs/agent-protocols.md) ·
-[部署配置](docs/deployment.md) · [ADR](docs/decisions/) ·
-[需求追踪矩阵](docs/requirements-traceability.md)（含未验证边界的诚实声明）
+[部署配置](docs/deployment.md)
 
 ## 许可
 

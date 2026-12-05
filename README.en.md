@@ -114,6 +114,10 @@ make eval-full   # Scientific-quality evals: premise audit / retrieval recall /
                  # integrity-violation detection
 ```
 
+Honest boundaries: the model provider defaults to `local_stub` (see above for real
+models); Docker/SSH/Slurm backends and Zotero/OpenAlex sources are contract-tested
+but pending live verification; a SQLite no-Postgres mode is planned.
+
 ## Project layout
 
 ```
@@ -141,8 +145,7 @@ docs/           Architecture · MCP tools · data model · research policy · AD
 
 [架构](docs/architecture.md) · [MCP 工具参考](docs/mcp-tools.md) · [数据模型](docs/data-model.md) ·
 [科研政策](docs/research-policy.md) · [Agent 协议](docs/agent-protocols.md) ·
-[部署配置](docs/deployment.md) · [ADR](docs/decisions/) ·
-[需求追踪矩阵](docs/requirements-traceability.md)
+[部署配置](docs/deployment.md)
 
 ## License
 
