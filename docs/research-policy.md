@@ -2,7 +2,7 @@
 
 本文件描述**由代码强制执行**的规则（不是 Prompt 约定）。实现位置：
 `packages/domain/policies/research_policy.py`、`packages/domain/policies/guards.py`、
-`packages/experiments/integrity/checks.py`、`services/api/app/routes/*`。
+`packages/experiments/integrity/checks.py`、`packages/appsvc/service.py`（唯一服务入口）。
 
 ## 风险等级与审批
 
@@ -11,8 +11,8 @@
 | R0 | `literature_search`, `db_read`, `draft_generate` | 自动执行，受 API 限流 |
 | R1 | `knowledge_draft_create`, `protocol_draft`, `code_read_analysis`, `external_api_call` | 默认自动（项目可收紧）；产物标记 pending_review |
 | R2 | `code_branch_write`, `local_sandbox_run`, `billed_external_api`, `contract_approval`, `protocol_approval` | 必须人工批准（或显式限额授权） |
-| R3 | `remote_gpu_job`, `protocol_modify`, `conclusion_override`, `data_export_external`, `branch_merge` | 必须显式审批并记录理由；远程后端在 API 层先查批准记录 |
-| R4 | `data_delete`, `db_destructive`, `secret_access_extra` | 默认拒绝（`/approvals/decide` 直接 409），需独立管理权限+二次确认 |
+| R3 | `remote_gpu_job`, `protocol_modify`, `conclusion_override`, `data_export_external`, `branch_merge` | 必须显式审批并记录理由；远程后端在服务层先查批准记录 |
+| R4 | `data_delete`, `db_destructive`, `secret_access_extra` | 默认拒绝（`decide_approval` 直接拒绝），需独立管理权限+二次确认 |
 
 - 审批记录含 `requested_by / reason / risk_level / cost_estimate / expires_at / decided_by`；
   **过期审批不能继续授权**（decide 时校验）。
