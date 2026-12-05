@@ -21,6 +21,19 @@ services/workers  持久工作流执行器        services/mcp  对外科研工�
 
 ## 快速开始
 
+**一键启动（推荐）**：
+
+```bash
+bash scripts/dev_up.sh        # 数据库→迁移→API→Worker→前端，全自动
+# Windows 也可直接双击 start.bat
+bash scripts/dev_down.sh      # 停止（--with-db 连数据库一起停）
+```
+
+首次运行会自动创建 `.env`、安装前后端依赖；日志在 `data/logs/`，
+启动完成后访问 http://localhost:5173（前端）与 http://localhost:8000/api/docs（API）。
+
+**手动分步**：
+
 ```bash
 # 1. 环境（Python ≥3.11, Node ≥20, PostgreSQL 16+）
 cp .env.example .env            # 编辑数据库与模型配置
